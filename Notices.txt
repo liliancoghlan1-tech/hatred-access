@@ -1,0 +1,10 @@
+Hatred Access 0.1.0
+
+Impact Sounds by Kenney, CC0. See Licenses/Kenney-Impact-License.txt.
+NVDA Controller Client by NV Access, version 2025.3.3, x64, LGPL 2.1.
+The unmodified client DLL is renamed nvdaControllerClient64.dll.
+Source https://github.com/nvaccess/nvda/tree/release-2025.3.3
+See Licenses/NVDA.txt. You can replace the installed client with a compatible build.
+LIEF 1.0.0, Copyright Romain Thomas and contributors, Apache 2.0. https://lief.re/
+The installer bundles Python and uses PyInstaller. See Licenses for terms.
+Hatred belongs to its respective owners. This is an unofficial accessibility mod.
