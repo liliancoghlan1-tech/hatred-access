@@ -30,7 +30,7 @@ struct MapKeys{
  if(GetForegroundWindow()!=h||!displayed(w)||WindowFromPoint(p)!=h)return;
  PostMessageW(h,WM_LBUTTONDOWN,MK_LBUTTON,xy);Sleep(55);PostMessageW(h,WM_LBUTTONUP,0,xy);
  }
- wstring poll(P w,bool active){
+ wstring poll(P w,bool active,int controllerKey=0){
  bool enabled=active&&w&&kind(w)==L"Survival_MapSelection_C";
 #ifndef TEST
  static HHOOK listener=nullptr;
@@ -46,6 +46,7 @@ struct MapKeys{
 #ifndef TEST
  if(listener){key=mapPress.exchange(0);event=key!=0;}
 #endif
+ if(controllerKey){key=controllerKey;event=true;}
  bool fresh=w!=screen;
  if(fresh){screen=w;row=0;held=key;}
  if(!fresh&&key&&(event||key!=held)){

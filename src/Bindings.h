@@ -48,7 +48,7 @@ void CALLBACK click(HWND h,UINT,UINT_PTR timer,DWORD){
  ((Click)(base+0xb10c30))(b,reply);
  result=1;
 }
-wstring poll(P menu,bool active,ULONGLONG& scan,wofstream& log){
+wstring poll(P menu,bool active,ULONGLONG& scan,wofstream& log,bool controller=false){
  static P pressed=0,pending=0;static ULONGLONG due=0,timeout=0;
  int r=result.exchange(0);
  if(r){log<<L"Binding activation "<<r<<endl;scan=0;timeout=0;}
@@ -59,7 +59,7 @@ wstring poll(P menu,bool active,ULONGLONG& scan,wofstream& log){
  if(r<0)return L"Could not open the key dialog";
  auto now=GetTickCount64();
  if(timeout&&now>=timeout){timeout=0;target=0;return L"Key dialog did not respond";}
- if(GetAsyncKeyState('U')<0||GetAsyncKeyState(VK_RETURN)<0){
+ if(controller||GetAsyncKeyState('U')<0||GetAsyncKeyState(VK_RETURN)<0){
  pressed=row;pending=0;
  }else if(pressed){pending=pressed;pressed=0;due=now+170;scan=0;}
  if(pending&&now>=due){

@@ -57,7 +57,7 @@ Mapping current(P pc){
 }
 bool aimHeld(){
  int key=aimVK.load();
- return GetAsyncKeyState('L')<0||(key&&GetAsyncKeyState(key)<0);
+ return pad::aim()||GetAsyncKeyState('L')<0||(key&&GetAsyncKeyState(key)<0);
 }
 struct PromptEdge{
  ULONGLONG since=0,away=0;bool sent=false;

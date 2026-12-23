@@ -92,13 +92,16 @@ struct Reader{
  P previous=0;int lastHealth=-1;wstring lastQuest,lastPrompt;Movement move;
  bool tracking=false,hadMarker=false;ULONGLONG next=0;int held=0;wstring lastDirection;
  void reset(){stationExit={};armyMarkers={};losses={};coverTicket=0;remote::generation++;remote::completed=0;remote::restored=0;remote::failed=0;traffic::response=-1;tracking=false;driving.clear();nearbyCar=0;lastResponse=-9;collected=0;access::pinned=0;side=announcedTarget=selectedTarget=refreshField=0;known.clear();mainText.clear();access::nearest=0;access::rounds=0;access::boxRounds=0;access::boxes=0;scanner.reset();cues.clear();guide={};previous=0;move={};lastHealth=-1;lastQuest.clear();lastPrompt.clear();lastDirection.clear();hadMarker=false;next=0;}
- wstring update(bool active,bool menu,wofstream& log){
+ wstring update(bool active,bool menu,wofstream& log,pad::Commands controller={}){
  if(!active||menu){coverTicket=0;driving.stop();automatic.prompt={};automatic.refresh=0;scanner.stop();assist::state.player=0;cues.clear();move={};return {};}
  int buttons=0;
  if(GetAsyncKeyState(VK_CONTROL)>=0&&GetAsyncKeyState(VK_MENU)>=0){
  for(int i=0;i<12;i++)if(GetAsyncKeyState("HONPIJBXVZCU"[i])<0)buttons|=1<<i;
  }
- int press=buttons&~held;held=buttons;
+ unsigned press=buttons&~held;held=buttons;
+ unsigned shifted=GetAsyncKeyState(VK_SHIFT)<0?press:0;
+ shifted|=controller.alternate;
+ press|=(controller.normal|controller.alternate)&(pad::Previous-1);
  P world=ptr(base+0x25f8b08),gi=ptr(world+368),lp=ptr(ptr(gi+56)),pc=ptr(lp+48);
  P pawn=ptr(pc+848),hud=ptr(pc+976);
  P possessed=isa(pawn,L"HatredBaseVehicle")?pawn:0;
@@ -117,7 +120,7 @@ struct Reader{
  if(car!=driving.car){scanner.reset();selectedTarget=0;access::pinned=0;assist::state.preferred=0;tracking=false;}
  if(!car&&driving.car){driving.clear();add(L"Left vehicle");}
  bool vehicleKey=press&256;
- if(vehicleKey&&GetAsyncKeyState(VK_SHIFT)<0){
+ if(vehicleKey&&(shifted&pad::Vehicle)){
  vehicleKey=false;traffic::protect=!traffic::protect.load();
  add(traffic::protect?L"Vehicle protection requested":L"Vehicle protection off");
  }
@@ -127,7 +130,7 @@ struct Reader{
  if(response==-2)add(L"Vehicle protection unavailable");
  else if(response>=0&&response<2&&traffic::protect.load())add(L"Vehicle collisions set to nonblocking");
  }
- if((press&1)&&GetAsyncKeyState(VK_SHIFT)<0){
+ if((press&1)&&(shifted&pad::Health)){
  press&=~1;
  add(access::ammoReport(pawn));
  int stock=access::boxes.load();
@@ -162,13 +165,13 @@ struct Reader{
  log<<now<<L" Remote executions "<<finished<<L" health gain "<<amount<<endl;
  }
  if(remote::failed.exchange(0)){log<<now<<L" Remote execution failed"<<endl;if(!remote::enabled)add(L"Remote execution unavailable");}
- bool findTarget=(press&128)&&GetAsyncKeyState(VK_SHIFT)<0;
+ bool findTarget=(press&128)&&(shifted&pad::Execute);
  if(!findTarget&&(press&128)){
  add(automatic.toggle());if(automatic.enabled&&remote::enabled.exchange(false))add(L"Remote execution off");
  }
  if(!car&&automatic.sendIfReady(world,pawn,hud,now))log<<now<<L" Execute prompt accepted, key sent"<<endl;
  auto& assistState=assist::state;
- if((press&64)&&GetAsyncKeyState(VK_SHIFT)<0){
+ if((press&64)&&(shifted&pad::AimMode)){
  bool enable=!assistState.pulseEnabled.load();
  assistState.pulseEnabled=enable;
  add(enable?L"Steady aim sound on":L"Steady aim sound off");
@@ -234,7 +237,7 @@ struct Reader{
  }
  add(losses.read(pawn,log));
  int hp=percent(get<float>(pawn+1412),get<float>(pawn+2044));
- bool walkKey=(press&4)&&GetAsyncKeyState(VK_SHIFT)<0;
+ bool walkKey=(press&4)&&(shifted&pad::Guide);
  if(walkKey){press&=~4;tracking=false;}
  if(!car&&(press&4)){if(scanner.mission)scanner.stop();tracking=!tracking;add(tracking?L"Guidance on":L"Guidance off");next=0;lastDirection.clear();}
  if(first||(press&1)||(hp>=0&&lastHealth>=0&&((hp==0&&lastHealth>0)||hp/25!=lastHealth/25))){
@@ -251,7 +254,7 @@ struct Reader{
  auto name=questName(s);add(L"Side mission. "+name);log<<L"Side mission "<<name<<endl;
  }
  known=sides;
- if((press&2)&&GetAsyncKeyState(VK_SHIFT)<0){
+ if((press&2)&&(shifted&pad::Objective)){
  if(sides.empty())add(L"No active side missions");
  side=!side?(sides.empty()?0:sides.front()):(current+1==sides.end()?0:*(current+1));
  guide={};lastDirection.clear();
@@ -337,7 +340,7 @@ struct Reader{
  scanner.stop();driving.stop();return out;
  }
  {
- auto report=scanner.tick(world,pawn,pos,get<float>(root+296),heading,now,log,car);
+ auto report=scanner.tick(world,pawn,pos,get<float>(root+296),heading,now,log,car,controller);
  if(!report.empty()){log<<now<<L" Driver scanner "<<report<<endl;add(report);}
  }
  if(driving.automatic&&scanner.browsePress){driving.stop();add(L"Auto drive off");}
@@ -363,20 +366,21 @@ struct Reader{
  if((press&32)&&assistState.mode.load())add(L"Movement sounds paused during assist");else if(press&32){cues.steps=!cues.steps;cues.old.clear();add(cues.steps?L"Movement sounds on":L"Movement sounds off");}
  if(root&&cam&&sane(pos)){
  float yaw=get<float>(cam+976);
- if(walkKey||vehicleKey||findTarget||GetAsyncKeyState(VK_HOME)<0||GetAsyncKeyState(VK_PRIOR)<0||GetAsyncKeyState(VK_NEXT)<0)coverTicket=0;
+ unsigned scannerButtons=controller.normal|controller.alternate;
+ if(walkKey||vehicleKey||findTarget||(scannerButtons&(pad::Previous|pad::Next|pad::Travel))||GetAsyncKeyState(VK_HOME)<0||GetAsyncKeyState(VK_PRIOR)<0||GetAsyncKeyState(VK_NEXT)<0)coverTicket=0;
  if(press&1024){
- if(automatic.binding.cTaken)add(L"C already bound");
+ if(automatic.binding.cTaken&&!(scannerButtons&pad::Cover))add(L"C already bound");
  else if(scanner.cover||coverTicket){coverTicket=0;scanner.stop();add(L"Cover stopped");}
  else if(hp>0&&!get<unsigned char>(pawn+3955)&&assist::install(GetForegroundWindow())){
  scanner.stop();selectedTarget=0;access::pinned=0;tracking=false;
- coverWalk=GetAsyncKeyState(VK_SHIFT)>=0;coverTime=now;refreshField=0;
+ coverWalk=!(shifted&pad::Cover);coverTime=now;refreshField=0;
  coverTicket=shelter::submit(world,pawn,pos,footHeight(pawn,root));
  if(!coverTicket)add(L"Cover map unavailable");
  }else add(L"Cover unavailable");
  }
  if(coverTicket){
  shelter::Result found;
- if(GetAsyncKeyState(VK_ESCAPE)<0||hp<=0||(coverWalk&&(GetAsyncKeyState('W')<0||GetAsyncKeyState('A')<0||GetAsyncKeyState('S')<0||GetAsyncKeyState('D')<0))){
+ if(GetAsyncKeyState(VK_ESCAPE)<0||hp<=0||(coverWalk&&(pad::moving()||GetAsyncKeyState('W')<0||GetAsyncKeyState('A')<0||GetAsyncKeyState('S')<0||GetAsyncKeyState('D')<0))){
  coverTicket=0;add(L"Cover stopped");
  }else if(shelter::take(coverTicket,found)){
  coverTicket=0;P nav=ptr(ptr(world+232)+40);
@@ -419,10 +423,10 @@ struct Reader{
  if(findTarget&&target){
  scanner.stop();scanner.items={item};scanner.index=0;scanner.refreshed=now;access::pinned=target;selectedTarget=target;tracking=false;
  }
- if(GetAsyncKeyState(VK_PRIOR)<0||GetAsyncKeyState(VK_NEXT)<0){
+ if((scannerButtons&(pad::Previous|pad::Next))||GetAsyncKeyState(VK_PRIOR)<0||GetAsyncKeyState(VK_NEXT)<0){
  if(selectedTarget)scanner.reset();selectedTarget=0;access::pinned=0;
  }
- auto report=scanner.tick(world,pawn,pos,footHeight(pawn,root),yaw,now,log);
+ auto report=scanner.tick(world,pawn,pos,footHeight(pawn,root),yaw,now,log,0,controller);
  assistState.preferred=(scanner.category==scan::Boards&&scanner.index>=0&&scanner.index<int(scanner.items.size()))?scanner.items[scanner.index].actor:0;
  if(!report.empty()){tracking=false;add(report);}
  if(scanner.guiding)tracking=false;

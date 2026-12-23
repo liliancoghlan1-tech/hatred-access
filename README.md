@@ -2,7 +2,7 @@
 
 A mod that makes Hatred (2015) playable for blind players using NVDA.
 
-**[Download Hatred Access for Windows](https://github.com/liliancoghlan1-tech/hatred-access/releases/download/v0.1.0/HatredAccess-0.1.0.zip)** · [Report an issue](https://github.com/liliancoghlan1-tech/hatred-access/issues)
+**[Download Hatred Access 0.2.0 beta for Windows](https://github.com/liliancoghlan1-tech/hatred-access/releases/download/v0.2.0/HatredAccess-0.2.0.zip)** · [Report an issue](https://github.com/liliancoghlan1-tech/hatred-access/issues)
 
 ## Getting started
 
@@ -13,7 +13,7 @@ You need the Windows Steam edition of Hatred, build 20919581, and [NVDA](https:/
 3. Run HatredAccessSetup.exe. Check the game folder it finds and choose Yes. The installer backs up the original executable and changes your local copy to load the mod.
 4. Start NVDA and launch Hatred through Steam. When the main menu opens, you should hear the selected item. Press M to repeat it.
 
-To uninstall, close Hatred and run the same installer again. Choose Yes to restore the original executable. The installer leaves your saves alone. If Steam updates the game, wait for a compatible release. The installer refuses unknown builds.
+To upgrade an installation made with the 0.1.0 installer, close Hatred and run the 0.2.0 installer. It will offer to upgrade. To uninstall 0.2.0, close Hatred and run the 0.2.0 installer again. Choose Yes to restore the original executable. The installer leaves your saves alone. If Steam updates the game, wait for a compatible release. The installer refuses unknown builds.
 
 ## What it covers
 
@@ -25,6 +25,12 @@ To uninstall, close Hatred and run the same installer again. Choose Yes to resto
 - Experimental driving assistance. Driving in this game is volatile at the best of times, so I wouldn't rely on it.
 
 ## Controls
+
+### Controller
+
+Hold **L1 (LB)** for mod shortcuts. Hold **L1 and L2 (LB and LT)** for a second set. In menus, hold L1 and press **Triangle (Y)** to repeat the selected item. In gameplay, hold L1 and press **D-pad Down** to browse the scanner, or **Cross (A)** to travel to the selection.
+
+The controller layer uses XInput. A DualSense needs a Steam Input gamepad layout or another setup that presents it to Hatred as an Xbox controller. The controller mapping passed offline tests. In-game controller testing is pending. [Full PlayStation and Xbox button guide](Controller%20controls.md)
 
 ### Menus
 

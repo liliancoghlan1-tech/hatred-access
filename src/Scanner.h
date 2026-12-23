@@ -188,10 +188,12 @@ struct Scanner {
  void startGuide(bool shift,bool seated,ULONGLONG now){
  guiding=true;autoWalk=!shift&&!seated;started=now;speakAt=0;
  }
- wstring tick(P world,P pawn,Point pos,float z,float yaw,ULONGLONG now,wofstream& log,P car=0){
+ wstring tick(P world,P pawn,Point pos,float z,float yaw,ULONGLONG now,wofstream& log,P car=0,pad::Commands controller={}){
  int keys=(GetAsyncKeyState(VK_PRIOR)<0?1:0)|(GetAsyncKeyState(VK_NEXT)<0?2:0)|(GetAsyncKeyState(VK_HOME)<0?4:0);
  int press=keys&~held;held=keys;bool shift=GetAsyncKeyState(VK_SHIFT)<0;
  if(GetAsyncKeyState(VK_CONTROL)<0||GetAsyncKeyState(VK_MENU)<0)press=0;
+ int padPress=((controller.normal|controller.alternate)>>pad::scannerShift)&7;
+ if(!press&&padPress){press=padPress;shift=((controller.alternate>>pad::scannerShift)&padPress)!=0;}
  drivePress=car&&(press&4)&&!(press&3)&&!shift;
  browsePress=car&&((press&3)||((press&4)&&shift));
  if(drivePress){stop();return {};}
@@ -226,7 +228,7 @@ struct Scanner {
  speakAt=now+2400;
  return a.label+L". "+bearing(pos,p,yaw);
  }
- if(GetAsyncKeyState(VK_ESCAPE)<0||GetAsyncKeyState('W')<0||GetAsyncKeyState('A')<0||GetAsyncKeyState('S')<0||GetAsyncKeyState('D')<0){
+ if(GetAsyncKeyState(VK_ESCAPE)<0||pad::moving()||GetAsyncKeyState('W')<0||GetAsyncKeyState('A')<0||GetAsyncKeyState('S')<0||GetAsyncKeyState('D')<0){
  if(autoWalk||GetAsyncKeyState(VK_ESCAPE)<0){stop();return L"Stopped";}
  }
  Item marker{0,0,Markers,L"objective",0};

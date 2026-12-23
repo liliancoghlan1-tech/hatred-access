@@ -41,8 +41,8 @@ struct Driving{
  }
  if(enabled){
  if(scannerTrip&&(!o.available||objective!=o.quest||id!=o.id)){stop();return L"Scanner item unavailable. Auto drive off";}
- if(automatic&&(GetAsyncKeyState('W')<0||GetAsyncKeyState('S')<0)){stop();return L"Auto drive off";}
- if(!o.available||objective!=o.quest||id!=o.id||GetAsyncKeyState('A')<0||GetAsyncKeyState('D')<0||GetAsyncKeyState(VK_ESCAPE)<0){
+ if(automatic&&(pad::speed()||GetAsyncKeyState('W')<0||GetAsyncKeyState('S')<0)){stop();return L"Auto drive off";}
+ if(!o.available||objective!=o.quest||id!=o.id||pad::steer()||GetAsyncKeyState('A')<0||GetAsyncKeyState('D')<0||GetAsyncKeyState(VK_ESCAPE)<0){
  stop();return L"Steering off";
  }
  if(ticket){

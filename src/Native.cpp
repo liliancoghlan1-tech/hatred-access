@@ -10,6 +10,7 @@
 #include <iostream>
 #include <algorithm>
 #include <cassert>
+#include <cstring>
 using namespace std;
 using P=uintptr_t;
 P base,names,objects;
@@ -93,6 +94,7 @@ bool menu(P w){
  if(!extraTitle(k).empty())return displayed(w); if(k==L"dlg_ChangeKeyBindings_C")return true; if(k==L"L07_Panel_C"||k==L"MainPlayLevel_Scaled_C")return displayed(w); if(k.empty()||(k[0]!=L'M'&&k[0]!=L'P'))return false; auto v=get<unsigned char>(w+161);if(v==1||v==2)return false;return k==L"PauseMenu_Scaled_C"||k==L"MainMenu_Scaled_C"||k==L"MainDifficulty_Scaled_C"||k.find(L"MainOptions")==0;
 }
 
+#include "Controller.h"
 #include "Gameplay.h"
 #ifndef TEST
 DWORD WINAPI run(void* module){
@@ -103,6 +105,7 @@ DWORD WINAPI run(void* module){
  auto voice=LoadLibraryW((dir+L"nvdaControllerClient64.dll").c_str());
  auto say=(int(WINAPI*)(const wchar_t*))GetProcAddress(voice,"nvdaController_speakText");
  if(!say||get<unsigned>(base+0x3cc900)!=0x28ec8348||get<unsigned>(base+0x46d6c0)!=0x28ec8348){log<<L"Unsupported build or missing NVDA client"<<endl;return 0;}
+ log<<L"Controller input "<<(pad::install(base)?L"ready":L"unavailable")<<endl;
  objects=base+0x25258b0;
  vector<int> widgets;wstring last;ULONGLONG scan=0;bool held=false;wstring diagnostic;
  play::actions::load(dir);
@@ -110,7 +113,7 @@ DWORD WINAPI run(void* module){
  play::Reader gameplay;log<<L"Native viewport reader loaded with Survival key events"<<endl;
  for(;;){
  Sleep(35);DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
- bool active=pid==GetCurrentProcessId(); if(!active){last.clear();if(GetTickCount64()<scan)continue;}
+ bool active=pid==GetCurrentProcessId(); if(!active){pad::poll(pad::Outside,log);last.clear();if(GetTickCount64()<scan)continue;}
  names=ptr(base+0x2515208);int n=get<int>(objects+4096);
  if(!names||n<1||n>8388608)continue;
  bool down=active&&((GetAsyncKeyState('M')<0&&GetAsyncKeyState(VK_CONTROL)>=0&&GetAsyncKeyState(VK_MENU)>=0)||(GetAsyncKeyState(VK_CONTROL)<0&&GetAsyncKeyState(VK_SHIFT)<0&&GetAsyncKeyState('R')<0));
@@ -149,9 +152,23 @@ DWORD WINAPI run(void* module){
  }
  if(kind(w)!=L"MainMenu_Scaled_C")break;
  }
- static MapKeys maps;if(auto t=maps.poll(chosen,active);!t.empty())current=t; auto notice=rebinding::poll(chosen,active,scan,log);
+ auto screen=!active?pad::Outside:!chosen?pad::Gameplay:kind(chosen)==L"Survival_MapSelection_C"?pad::Survival:pad::MenuScreen;
+ auto controller=pad::poll(screen,log);
+ if(controller.menu==pad::Repeat)repeat=true;
+ int mapKey=0;
+ switch(controller.menu){
+ case pad::Up:mapKey=VK_UP;break;
+ case pad::Down:mapKey=VK_DOWN;break;
+ case pad::Left:mapKey=VK_LEFT;break;
+ case pad::Right:mapKey=VK_RIGHT;break;
+ case pad::Confirm:mapKey=VK_RETURN;break;
+ case pad::Back:mapKey=VK_ESCAPE;break;
+ default:break;
+ }
+ static MapKeys maps;if(auto t=maps.poll(chosen,active,mapKey);!t.empty())current=t;
+ auto notice=rebinding::poll(chosen,active,scan,log,controller.menu==pad::Rebind);
  if(!notice.empty()){say(notice.c_str());log<<notice<<endl;}
- auto message=gameplay.update(active,chosen!=0,log);
+ auto message=gameplay.update(active,chosen!=0,log,controller);
  if(active&&!message.empty()){auto result=say(message.c_str());log<<GetTickCount64()<<L" Gameplay NVDA "<<result<<L" "<<message<<endl;}
  if(!active){static wstring previous;if(previous!=current){log<<L"Background selection "<<current<<endl;previous=current;}continue;}
  if(!current.empty()&&(repeat||chosen!=lastChosen||current!=last)){
@@ -168,6 +185,54 @@ BOOL WINAPI DllMain(HINSTANCE dll,DWORD reason,LPVOID){
 #else
 #include <iostream>
 int main(){
+ {
+ pad::Pad controller;
+ XINPUT_STATE input{};
+ auto frame=[&](WORD buttons,pad::Screen screen=pad::Gameplay,BYTE lt=0,BYTE rt=0){
+  static ULONGLONG time=0;
+  input.Gamepad={buttons,lt,rt,0,0,0,0};
+  return controller.filter(input,screen,time+=20);
+ };
+ assert(!frame(0).normal);
+ frame(pad::cross);assert(input.Gamepad.wButtons==pad::cross);
+ frame(0);frame(pad::l1);assert(!input.Gamepad.wButtons);
+ frame(0);assert(input.Gamepad.wButtons==pad::l1);
+ frame(0);assert(!input.Gamepad.wButtons);
+ for(auto binding:pad::primary){
+  frame(pad::l1);
+  auto chord=frame(pad::l1|binding.button);
+  assert((binding.alternate?chord.alternate:chord.normal)==binding.action);
+  assert(!input.Gamepad.wButtons);
+  auto held=frame(pad::l1|binding.button);
+  assert(!(held.normal|held.alternate));
+  frame(binding.button);assert(!input.Gamepad.wButtons);
+  frame(0);frame(binding.button);assert(input.Gamepad.wButtons==binding.button);
+  frame(0);
+ }
+ for(auto binding:pad::secondary){
+  WORD button=binding.button&~pad::r2;
+  BYTE rt=binding.button==pad::r2?255:0;
+  frame(pad::l1,pad::Gameplay,255);
+  auto chord=frame(pad::l1|button,pad::Gameplay,255,rt);
+  assert((binding.alternate?chord.alternate:chord.normal)==binding.action);
+  assert(!input.Gamepad.wButtons&&!input.Gamepad.bLeftTrigger&&!input.Gamepad.bRightTrigger);
+  frame(button,pad::Gameplay,255,rt);
+  assert(!input.Gamepad.wButtons&&!input.Gamepad.bLeftTrigger&&!input.Gamepad.bRightTrigger);
+  frame(0);
+ }
+ assert(frame(pad::up,pad::Survival).menu==pad::Up&&!input.Gamepad.wButtons);
+ assert(frame(pad::up,pad::Survival).menu==pad::None);
+ frame(0,pad::Survival);
+ assert(frame(pad::circle,pad::Survival).menu==pad::Back&&!input.Gamepad.wButtons);
+ frame(0,pad::MenuScreen);frame(pad::l1,pad::MenuScreen);
+ assert(frame(pad::l1|pad::triangle,pad::MenuScreen).menu==pad::Repeat);
+ assert(frame(pad::l1|pad::cross,pad::MenuScreen).menu==pad::Rebind);
+ frame(pad::l1|pad::cross,pad::Outside);assert(!input.Gamepad.wButtons);
+ assert(!frame(pad::l1|pad::triangle).normal&&!input.Gamepad.wButtons);
+ frame(pad::triangle);assert(!input.Gamepad.wButtons);
+ frame(0);frame(pad::triangle);assert(input.Gamepad.wButtons==pad::triangle);
+ cout<<"Passed controller bindings, modifier release, Survival navigation and focus tests\n";
+ }
  P pool[16]={},chunk=(P)pool;names=(P)&chunk;
  struct Entry{P a,b;char s[48];} entries[]={{},{0,0,"btn_NewGame"},{0,0,"btn_Options"},{0,0,"Button"},{0,0,"TextBlock"},{0,0,"MainMenu_Scaled_C"},{0,0,"KeyBindingRow_C"},{0,0,"txt_ActionName2"},{0,0,"txt_KeyName"},{0,0,"HatredDoor"}};
  for(int i=1;i<=9;i++)pool[i]=(P)&entries[i];
